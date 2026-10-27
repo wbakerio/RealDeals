@@ -207,7 +207,7 @@ async function generatePdf() {
     ui.status.textContent = 'Finalizing the PDF…';
     const bytes = await output.save({ useObjectStreams: true });
     state.outputUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-    const baseName = state.workbook.name.replace(/\.(xlsx|xls)$/i, '');
+    const baseName = state.workbook.name.replace(/\.xlsx$/i, '');
     ui.downloadLink.href = state.outputUrl;
     ui.downloadLink.download = `${baseName} - combined coupons - ${ui.overprintInput.value}% overprint.pdf`;
     ui.downloadLink.hidden = false;
