@@ -1,0 +1,17 @@
+{
+  "name": "real-deals-coupon-pdf-combiner",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "pdf-lib": "^1.17.1",
+    "read-excel-file": "^9.3.12"
+  },
+  "devDependencies": {
+    "vite": "^7.1.12"
+  }
+}
