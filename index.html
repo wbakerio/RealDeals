@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#17362d" />
+    <meta name="theme-color" content="#0f172a" />
     <meta name="description" content="Combine coupon PDFs from an Excel quantity sheet with a configurable overprint." />
     <title>Coupon PDF Combiner</title>
   </head>
@@ -13,7 +13,7 @@
         <div>
           <p class="eyebrow">REAL DEALS • PRODUCTION TOOL</p>
           <h1>Coupon PDF<br /><em>Combiner</em></h1>
-          <p class="lede">Turn one quantity sheet and four coupon files into a single press-ready PDF—correctly counted, overprinted, and ready to download.</p>
+          <p class="lede">Turn one quantity sheet and its coupon files into a single press-ready PDF—correctly counted, overprinted, and ready to download.</p>
         </div>
         <div class="hero-mark" aria-hidden="true">
           <span>+</span><strong>5</strong><small>%</small>
@@ -29,16 +29,20 @@
           </button>
           <div class="or"><span>or use new files</span></div>
           <div class="picker-grid">
-            <label class="file-picker" for="workbookInput">
+            <label class="file-picker" id="workbookPicker" for="workbookInput">
+              <span class="drop-handle" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
               <span class="file-icon">XLS</span>
               <strong>Quantity sheet</strong>
               <small id="workbookLabel">Choose .xlsx file</small>
+              <span class="drop-hint">or drop .xlsx here</span>
               <input id="workbookInput" type="file" accept=".xlsx" />
             </label>
-            <label class="file-picker" for="pdfInput">
+            <label class="file-picker" id="pdfPicker" for="pdfInput">
+              <span class="drop-handle" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
               <span class="file-icon pdf">PDF</span>
               <strong>Coupon artwork</strong>
               <small id="pdfLabel">Choose all PDF files</small>
+              <span class="drop-hint">or drop PDFs here</span>
               <input id="pdfInput" type="file" accept="application/pdf,.pdf" multiple />
             </label>
           </div>
@@ -46,7 +50,7 @@
         </div>
 
         <div class="step-card plan-card">
-          <div class="step-head"><span>02</span><div><h2>Review the run</h2><p>Coupon percentages come from column B; quantities come from column C.</p></div></div>
+          <div class="step-head"><span>02</span><div><h2>Review the run</h2><p>Quantities and offer types come from Excel. Percent-off and dollar-off values are verified against each PDF.</p></div></div>
           <div class="empty-state" id="emptyState">
             <div>↖</div>
             <p>Load a job to see production quantities and PDF assignments.</p>
@@ -55,7 +59,7 @@
             <div class="controls">
               <label for="overprintInput">Overprint</label>
               <div class="number-input"><input id="overprintInput" type="number" value="5" min="0" max="100" step="0.1" /><span>%</span></div>
-              <small>Every result rounds up to a whole piece.</small>
+              <small>Every result rounds up; stacks are arranged from lowest quantity to highest.</small>
             </div>
             <div class="table-wrap">
               <table>
@@ -66,18 +70,24 @@
             <div class="totals">
               <div><small>Ordered</small><strong id="orderedTotal">0</strong></div>
               <div><small>Overprint</small><strong id="extraTotal">0</strong></div>
-              <div class="grand"><small>Final pages</small><strong id="finalTotal">0</strong></div>
+              <div><small>Coupon pages</small><strong id="finalTotal">0</strong></div>
+              <div class="grand"><small id="outputTotalLabel">PDF pages</small><strong id="outputTotal">0</strong></div>
             </div>
           </div>
         </div>
 
         <div class="step-card output-card">
-          <div class="step-head"><span>03</span><div><h2>Build the PDF</h2><p>Coupons are grouped in workbook order inside one downloadable file.</p></div></div>
+          <div class="step-head"><span>03</span><div><h2>Build the PDF</h2><p>Coupon stacks run from the lowest quantity to the highest, with labeled separators between them.</p></div></div>
+          <div class="output-mode" role="group" aria-label="Download format">
+            <button class="mode-button active" type="button" data-mode="single" aria-pressed="true"><strong>Single pages</strong><small>8.5 × 3.66 in</small></button>
+            <button class="mode-button" type="button" data-mode="imposed" aria-pressed="false"><strong>6-up cut stacks</strong><small>11 × 17 in</small></button>
+          </div>
+          <p class="cut-note" id="cutNote" hidden>2 across × 3 down. After cutting, stack piles in reading order: top-left through bottom-right.</p>
           <button class="build-button" id="buildButton" type="button" disabled>
             <span id="buildLabel">Generate combined PDF</span><span class="arrow" aria-hidden="true">↗</span>
           </button>
           <div class="progress" id="progress" hidden><div id="progressBar"></div></div>
-          <p class="status" id="status" aria-live="polite">Load the five job files to begin.</p>
+          <p class="status" id="status" aria-live="polite">Load the quantity sheet and coupon PDFs to begin. Envelope artwork is ignored.</p>
           <a class="download" id="downloadLink" hidden>Download combined PDF <span>↓</span></a>
         </div>
       </section>
