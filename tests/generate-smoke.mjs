@@ -1,29 +1,25 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readSheet } from 'read-excel-file/node';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
-const sample = path.join(root, 'public', 'sample');
-const outputDir = path.resolve(root, '..', 'output', 'pdf');
-const workbookPath = path.join(sample, '600108 - RDs Stevens Point.xlsx');
-const mapping = new Map([
-  [30, '13801_ Product-4__No Peeking Coupons _ Christmas (Stuffed).pdf'],
-  [25, '13801_ Product-2__No Peeking Coupons _ Christmas (Stuffed).pdf'],
-  [20, '13801_ Product-3__No Peeking Coupons _ Christmas (Stuffed).pdf'],
-  [15, '13801_ Product-5__No Peeking Coupons _ Christmas (Stuffed).pdf'],
-]);
-
-const rows = await readSheet(workbookPath);
-const jobs = rows.slice(1)
-  .map((row) => ({ coupon: Number(row[1]) * 100, quantity: Number(row[2]) }))
-  .filter((row) => Number.isFinite(row.coupon) && Number.isFinite(row.quantity) && row.quantity > 0)
-  .map((row, sourceIndex) => ({ ...row, sourceIndex, production: Math.ceil(row.quantity * 1.05), filename: mapping.get(row.coupon) }))
-  .sort((left, right) => left.production - right.production || left.sourceIndex - right.sourceIndex);
-
-if (jobs.some((job) => !job.filename)) throw new Error('A workbook coupon is missing its PDF mapping.');
+const sample = path.join(root, 'tmp', 'synthetic-coupons');
+const outputDir = path.join(root, 'tmp', 'generated-tests');
+await fs.mkdir(sample, { recursive: true });
+const jobs = [
+  { coupon: 30, quantity: 2 },
+  { coupon: 25, quantity: 3 },
+  { coupon: 20, quantity: 4 },
+  { coupon: 15, quantity: 5 },
+].map((job, sourceIndex) => ({ ...job, sourceIndex, production: Math.ceil(job.quantity * 1.05), filename: `synthetic-${job.coupon}.pdf` }));
+for (const job of jobs) {
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([612, 263.52]);
+  page.drawText(`SYNTHETIC TEST: ${job.coupon}% OFF`, { x: 40, y: 120, size: 24 });
+  await fs.writeFile(path.join(sample, job.filename), await pdf.save());
+}
 const output = await PDFDocument.create();
 const overviewFont = await output.embedFont(StandardFonts.Helvetica);
 const separatorFont = await output.embedFont(StandardFonts.HelveticaBold);
@@ -89,7 +85,7 @@ for (let jobIndex = 0; jobIndex < jobs.length; jobIndex += 1) {
 }
 
 await fs.mkdir(outputDir, { recursive: true });
-const outputPath = path.join(outputDir, '600108 - RDs Stevens Point - combined coupons - 5% overprint.pdf');
+const outputPath = path.join(outputDir, 'Synthetic test - combined coupons - 5% overprint.pdf');
 await fs.writeFile(outputPath, await output.save({ useObjectStreams: true }));
 
 const sheetWidth = 17 * 72;
@@ -114,19 +110,19 @@ for (let sheetIndex = 0; sheetIndex < sheetCount; sheetIndex += 1) {
     });
   }
 }
-const imposedPath = path.join(outputDir, '600108 - RDs Stevens Point - 6-up cut stacks - 11x17 - 5% overprint.pdf');
+const imposedPath = path.join(outputDir, 'Synthetic test - 6-up cut stacks - 11x17 - 5% overprint.pdf');
 await fs.writeFile(imposedPath, await imposed.save({ useObjectStreams: false }));
 
 const expectedCoupons = jobs.reduce((sum, job) => sum + job.production, 0);
 const expected = 1 + expectedCoupons + jobs.length - 1;
 const reopened = await PDFDocument.load(await fs.readFile(outputPath));
-if (expectedCoupons !== 180 || expected !== 184 || reopened.getPageCount() !== expected) {
-  throw new Error(`Expected 1 overview, 180 coupon pages, and 3 separators; found ${reopened.getPageCount()} total pages.`);
+if (expectedCoupons !== 18 || expected !== 22 || reopened.getPageCount() !== expected) {
+  throw new Error(`Expected 1 overview, 18 coupon pages, and 3 separators; found ${reopened.getPageCount()} total pages.`);
 }
 const reopenedImposed = await PDFDocument.load(await fs.readFile(imposedPath));
 const firstSheet = reopenedImposed.getPage(0).getSize();
-if (reopenedImposed.getPageCount() !== 31 || firstSheet.width !== sheetWidth || firstSheet.height !== sheetHeight) {
-  throw new Error(`Expected 31 imposed 11 × 17 sheets; found ${reopenedImposed.getPageCount()} at ${firstSheet.width} × ${firstSheet.height} points.`);
+if (reopenedImposed.getPageCount() !== 4 || firstSheet.width !== sheetWidth || firstSheet.height !== sheetHeight) {
+  throw new Error(`Expected 4 imposed 11 × 17 sheets; found ${reopenedImposed.getPageCount()} at ${firstSheet.width} × ${firstSheet.height} points.`);
 }
 
 console.log(JSON.stringify({ outputPath, pages: reopened.getPageCount(), imposedPath, imposedSheets: reopenedImposed.getPageCount(), jobs }, null, 2));

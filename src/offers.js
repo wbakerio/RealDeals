@@ -85,6 +85,7 @@ export async function getWorkbookOfferKinds(input, headerIndex, couponColumn, ro
 }
 
 function numericValue(value) {
+  if (value === null || value === undefined || String(value).trim() === '') return null;
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   const parsed = Number(String(value ?? '').replace(/[$,%\s]/g, ''));
   return Number.isFinite(parsed) ? parsed : null;
@@ -92,6 +93,8 @@ function numericValue(value) {
 
 export function offerFromWorkbookValue(value, formatKind = null) {
   const text = String(value ?? '').trim();
+  const describedOffer = parseOfferFromPdfText(text);
+  if (describedOffer) return describedOffer;
   const number = numericValue(value);
   if (number === null) return null;
   if (formatKind === 'dollar' || text.includes('$')) return { kind: 'dollar', value: number };
@@ -102,25 +105,41 @@ export function offerFromWorkbookValue(value, formatKind = null) {
 }
 
 export function parseOfferFromPdfText(text) {
-  const normalized = String(text ?? '').replace(/\s+/g, ' ');
-  const percent = /(\d{1,3}(?:\.\d+)?)\s*%\s*OFF\b/i.exec(normalized);
-  const dollar = /\$\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?)\s*(?:OFF\b|SHOPPING\s+SPREE\b)/i.exec(normalized);
+  const normalized = String(text ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim();
+  const percent = /\b(\d{1,3}(?:\.\d+)?)\s*(?:%|percent\b)/i.exec(normalized);
+  const dollar = /\$\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?)/i.exec(normalized);
   if (!percent && !dollar) return null;
-  if (dollar && (!percent || dollar.index < percent.index)) {
-    return { kind: 'dollar', value: Number(dollar[1].replace(/,/g, '')) };
-  }
-  return { kind: 'percent', value: Number(percent[1]) };
+  const isDollar = dollar && (!percent || dollar.index < percent.index);
+  const match = isDollar ? dollar : percent;
+  const offer = { kind: isDollar ? 'dollar' : 'percent', value: Number(match[1].replace(/,/g, '')) };
+  // Read only the words immediately following the amount, not terms in the fine print.
+  const description = normalized.slice(match.index + match[0].length)
+    .replace(/^[\s,:-]*(?:off\b\s*)?(?:(?:of|on)\b\s*)?(?:your\b\s*)?/i, '');
+  if (/^(?:entire|whole|total)\b|^(?:all\s+items|everything)\b/i.test(description)) offer.scope = 'entire';
+  else if (/^(?:any\s+)?(?:one|single|1)(?:[\s-]+(?:item|purchase))?\b/i.test(description)) offer.scope = 'one';
+  return offer;
 }
 
 export function sameOffer(left, right) {
-  return Boolean(left && right && left.kind === right.kind && Math.abs(left.value - right.value) < 0.0001);
+  return Boolean(left && right && left.kind === right.kind && Math.abs(left.value - right.value) < 0.0001
+    && (!left.scope || !right.scope || left.scope === right.scope));
+}
+
+export function findMatchingOfferIndex(offers, requested) {
+  const candidates = offers.map((offer, index) => ({ offer, index }))
+    .filter(({ offer }) => sameOffer(offer, requested));
+  const exact = requested?.scope ? candidates.filter(({ offer }) => offer.scope === requested.scope) : [];
+  const matches = exact.length ? exact : candidates;
+  // Never silently choose the first file when multiple designs fit the row.
+  return matches.length === 1 ? matches[0].index : -1;
 }
 
 export function formatOffer(offer, includeOff = false) {
   if (!offer) return '';
   const value = Number.isInteger(offer.value) ? String(offer.value) : String(Number(offer.value.toFixed(2)));
   const label = offer.kind === 'dollar' ? `$${value}` : `${value}%`;
-  return includeOff ? `${label} OFF` : label;
+  const scope = offer.scope === 'entire' ? ' Entire Purchase' : offer.scope === 'one' ? ' One Item' : '';
+  return `${label}${includeOff ? ' OFF' : ''}${scope}`;
 }
 
 export function isEnvelopeFile(file) {

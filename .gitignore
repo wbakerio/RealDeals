@@ -2,3 +2,17 @@ node_modules/
 tmp/
 dist/
 *.log
+
+# Private customer inputs and generated output must never be published.
+sample/
+public/sample/
+output/
+*.pdf
+*.xlsx
+*.xls
+*.csv
+.env
+.env.*
+*.pem
+*.key
+.openai/

@@ -5,24 +5,14 @@ import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import {
   formatOffer,
+  findMatchingOfferIndex,
   getWorkbookOfferKinds,
   isEnvelopeFile,
   offerFromWorkbookValue,
   parseOfferFromPdfText,
-  sameOffer,
 } from './offers.js';
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
-
-const SAMPLE = {
-  workbook: '600108 - RDs Stevens Point.xlsx',
-  pdfs: [
-    '13801_ Product-2__No Peeking Coupons _ Christmas (Stuffed).pdf',
-    '13801_ Product-3__No Peeking Coupons _ Christmas (Stuffed).pdf',
-    '13801_ Product-4__No Peeking Coupons _ Christmas (Stuffed).pdf',
-    '13801_ Product-5__No Peeking Coupons _ Christmas (Stuffed).pdf',
-  ],
-};
 
 const state = { workbook: null, pdfs: [], pdfOffers: [], ignoredPdfCount: 0, rows: [], outputUrl: null, outputMode: 'single' };
 const SHEET_WIDTH = 17 * 72;
@@ -33,7 +23,7 @@ const PIECES_PER_SHEET = 6;
 
 const $ = (id) => document.getElementById(id);
 const ui = {
-  sampleButton: $('sampleButton'), workbookInput: $('workbookInput'), pdfInput: $('pdfInput'),
+  workbookInput: $('workbookInput'), pdfInput: $('pdfInput'),
   workbookPicker: $('workbookPicker'), pdfPicker: $('pdfPicker'),
   workbookLabel: $('workbookLabel'), pdfLabel: $('pdfLabel'), emptyState: $('emptyState'), plan: $('plan'),
   overprintInput: $('overprintInput'), runRows: $('runRows'), orderedTotal: $('orderedTotal'),
@@ -73,7 +63,7 @@ async function parseWorkbook(file) {
 
 function autoAssign() {
   state.rows.forEach((row) => {
-    row.pdfIndex = state.pdfOffers.findIndex((offer) => sameOffer(offer, row.offer));
+    row.pdfIndex = findMatchingOfferIndex(state.pdfOffers, row.offer);
   });
 }
 
@@ -145,7 +135,7 @@ function render() {
         <td><strong>${productionQuantity(row).toLocaleString()}</strong></td>
         <td>${file
           ? `<div class="detected-file"><span class="match-check">✓</span><span><strong>${escapeHtml(file.name)}</strong><small>Read from PDF: ${offerLabel}</small></span></div>`
-          : `<div class="detected-file no-match"><span>!</span><span><strong>No matching PDF</strong><small>The app did not find “${offerLabel}” in the selected coupon files.</small></span></div>`}
+          : `<div class="detected-file no-match"><span>!</span><span><strong>No unique matching PDF</strong><small>Could not uniquely match “${offerLabel}”. Check the offer wording and remove duplicate designs; specify Entire or One Item when amounts repeat.</small></span></div>`}
         </td>
       </tr>`;
     }).join('');
@@ -204,34 +194,7 @@ async function setPdfs(files) {
   if (messages.length) ui.status.textContent = `${messages.join('. ')}.`;
 }
 
-async function fetchAsFile(path) {
-  const response = await fetch(`${import.meta.env.BASE_URL}sample/${encodeURIComponent(path)}`);
-  if (!response.ok) throw new Error(`Could not load ${path}.`);
-  return new File([await response.blob()], path, { type: path.endsWith('.pdf') ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-}
-
-async function loadSample() {
-  setBusy(true, 'Loading the Stevens Point files…');
-  try {
-    const [workbook, ...pdfs] = await Promise.all([fetchAsFile(SAMPLE.workbook), ...SAMPLE.pdfs.map(fetchAsFile)]);
-    state.pdfs = pdfs;
-    state.pdfOffers = await Promise.all(pdfs.map(detectCouponFromPdf));
-    state.ignoredPdfCount = 0;
-    state.workbook = workbook;
-    state.rows = await parseWorkbook(workbook);
-    autoAssign();
-    revokeOutput();
-    render();
-    ui.status.textContent = 'Stevens Point order loaded: 1 overview + 180 coupon pages + 3 separators = 184 PDF pages.';
-  } catch (error) {
-    ui.status.textContent = error.message;
-  } finally {
-    setBusy(false);
-  }
-}
-
 function setBusy(busy, label = '') {
-  ui.sampleButton.disabled = busy;
   ui.buildButton.disabled = busy || !allReady();
   if (label) ui.status.textContent = label;
 }
@@ -476,7 +439,6 @@ function bindFileDrop(tile, onFiles) {
   });
 }
 
-ui.sampleButton.addEventListener('click', loadSample);
 ui.workbookInput.addEventListener('change', (event) => { void loadWorkbookFiles(event.target.files); });
 ui.pdfInput.addEventListener('change', (event) => { void loadPdfFiles(event.target.files); });
 bindFileDrop(ui.workbookPicker, loadWorkbookFiles);
